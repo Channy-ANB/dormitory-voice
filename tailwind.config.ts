@@ -57,6 +57,16 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
+        badge: {
+          complaint: "hsl(var(--badge-complaint))",
+          confession: "hsl(var(--badge-confession))",
+          theft: "hsl(var(--badge-theft))",
+          roommate: "hsl(var(--badge-roommate))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
