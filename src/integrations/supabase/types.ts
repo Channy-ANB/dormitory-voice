@@ -14,6 +14,38 @@ export type Database = {
   }
   public: {
     Tables: {
+      replies: {
+        Row: {
+          content: string
+          created_at: string
+          device_id: string | null
+          id: string
+          submission_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          device_id?: string | null
+          id?: string
+          submission_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          device_id?: string | null
+          id?: string
+          submission_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "replies_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       submissions: {
         Row: {
           category: string
@@ -21,6 +53,7 @@ export type Database = {
           created_at: string
           device_id: string | null
           id: string
+          image_url: string | null
           is_approved: boolean
         }
         Insert: {
@@ -29,6 +62,7 @@ export type Database = {
           created_at?: string
           device_id?: string | null
           id?: string
+          image_url?: string | null
           is_approved?: boolean
         }
         Update: {
@@ -37,6 +71,7 @@ export type Database = {
           created_at?: string
           device_id?: string | null
           id?: string
+          image_url?: string | null
           is_approved?: boolean
         }
         Relationships: []
