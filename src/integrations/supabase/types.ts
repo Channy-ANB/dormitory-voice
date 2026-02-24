@@ -19,6 +19,7 @@ export type Database = {
           category: string
           content: string
           created_at: string
+          device_id: string | null
           id: string
           is_approved: boolean
         }
@@ -26,6 +27,7 @@ export type Database = {
           category: string
           content: string
           created_at?: string
+          device_id?: string | null
           id?: string
           is_approved?: boolean
         }
@@ -33,6 +35,7 @@ export type Database = {
           category?: string
           content?: string
           created_at?: string
+          device_id?: string | null
           id?: string
           is_approved?: boolean
         }
@@ -43,7 +46,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      count_recent_submissions: {
+        Args: { p_device_id: string }
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never

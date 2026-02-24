@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { ShieldCheck, Lock, CheckCircle } from "lucide-react";
+import { ShieldCheck, Lock, CheckCircle, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { getDeviceId } from "@/lib/deviceId";
+
+const RATE_LIMIT = 3;
 
 const categories = [
   "Leadership Complaint",
@@ -15,10 +18,13 @@ const SubmissionForm = () => {
   const [category, setCategory] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [rateLimited, setRateLimited] = useState(false);
   const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setRateLimited(false);
+
     if (!content.trim() || !category) {
       toast({ title: "Please fill in all fields", variant: "destructive" });
       return;
@@ -29,9 +35,29 @@ const SubmissionForm = () => {
     }
 
     setSubmitting(true);
+    const deviceId = getDeviceId();
+
+    // Check rate limit
+    const { data: count, error: countError } = await supabase.rpc(
+      "count_recent_submissions",
+      { p_device_id: deviceId }
+    );
+
+    if (countError) {
+      setSubmitting(false);
+      toast({ title: "Something went wrong. Please try again.", variant: "destructive" });
+      return;
+    }
+
+    if ((count ?? 0) >= RATE_LIMIT) {
+      setSubmitting(false);
+      setRateLimited(true);
+      return;
+    }
+
     const { error } = await supabase
       .from("submissions")
-      .insert({ content: content.trim(), category });
+      .insert({ content: content.trim(), category, device_id: deviceId });
 
     setSubmitting(false);
     if (error) {
@@ -98,6 +124,16 @@ const SubmissionForm = () => {
         />
         <p className="text-xs text-muted-foreground text-right">{content.length}/2000</p>
       </div>
+
+      {/* Rate Limit Warning */}
+      {rateLimited && (
+        <div className="flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/10 p-4">
+          <AlertTriangle className="w-5 h-5 text-destructive mt-0.5 shrink-0" />
+          <p className="text-sm text-destructive">
+            <span className="font-semibold">Rate Limit Reached:</span> To prevent spam, devices are limited to {RATE_LIMIT} submissions per 24 hours. Please try again tomorrow.
+          </p>
+        </div>
+      )}
 
       {/* Submit */}
       <button
