@@ -1,11 +1,87 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Shield, MessageSquarePlus } from "lucide-react";
+import { Link } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import SubmissionCard from "@/components/SubmissionCard";
+import FilterTabs from "@/components/FilterTabs";
 
 const Index = () => {
+  const [filter, setFilter] = useState("all");
+
+  const { data: submissions, isLoading } = useQuery({
+    queryKey: ["submissions", filter],
+    queryFn: async () => {
+      let query = supabase
+        .from("submissions")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (filter !== "all") {
+        query = query.eq("category", filter);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      return data;
+    },
+  });
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
+    <div className="min-h-screen bg-background">
+      <div className="max-w-2xl mx-auto px-4 py-8 sm:py-12">
+        {/* Header */}
+        <header className="text-center mb-10 animate-fade-in">
+          <div className="flex items-center justify-center gap-2 mb-4">
+            <Shield className="w-7 h-7 text-primary" />
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Dormitory Voice</h1>
+          </div>
+          <p className="text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
+            Anonymous space for community concerns and confessions. Speak freely, stay safe.
+          </p>
+        </header>
+
+        {/* CTA */}
+        <div className="mb-8 animate-slide-up">
+          <Link
+            to="/submit"
+            className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground font-medium text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-all"
+          >
+            <MessageSquarePlus className="w-4 h-4" />
+            Make an Anonymous Submission
+          </Link>
+        </div>
+
+        {/* Filters */}
+        <div className="mb-6">
+          <FilterTabs active={filter} onChange={setFilter} />
+        </div>
+
+        {/* Feed */}
+        <div className="space-y-4">
+          {isLoading ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="glass-card rounded-xl p-5 animate-pulse">
+                <div className="h-4 bg-muted rounded w-24 mb-3" />
+                <div className="h-3 bg-muted rounded w-full mb-2" />
+                <div className="h-3 bg-muted rounded w-3/4" />
+              </div>
+            ))
+          ) : submissions && submissions.length > 0 ? (
+            submissions.map((s) => (
+              <SubmissionCard
+                key={s.id}
+                content={s.content}
+                category={s.category}
+                createdAt={s.created_at}
+              />
+            ))
+          ) : (
+            <div className="text-center py-16">
+              <p className="text-muted-foreground text-sm">No submissions yet. Be the first to speak up.</p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
