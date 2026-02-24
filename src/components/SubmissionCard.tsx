@@ -1,14 +1,17 @@
 import { Shield } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import CategoryBadge from "./CategoryBadge";
+import ReplySection from "./ReplySection";
 
 interface SubmissionCardProps {
+  id: string;
   content: string;
   category: string;
   createdAt: string;
+  imageUrl?: string | null;
 }
 
-const SubmissionCard = ({ content, category, createdAt }: SubmissionCardProps) => {
+const SubmissionCard = ({ id, content, category, createdAt, imageUrl }: SubmissionCardProps) => {
   return (
     <div className="glass-card glass-card-hover rounded-xl p-5 animate-slide-up">
       <div className="flex items-center justify-between mb-3">
@@ -18,7 +21,16 @@ const SubmissionCard = ({ content, category, createdAt }: SubmissionCardProps) =
           <span>Posted {formatDistanceToNow(new Date(createdAt), { addSuffix: true })}</span>
         </div>
       </div>
+      {imageUrl && (
+        <img
+          src={imageUrl}
+          alt="Submission attachment"
+          className="rounded-lg mb-3 max-h-64 w-full object-cover border border-border/30"
+          loading="lazy"
+        />
+      )}
       <p className="text-sm leading-relaxed text-foreground/85">{content}</p>
+      <ReplySection submissionId={id} />
     </div>
   );
 };

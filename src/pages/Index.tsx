@@ -71,9 +71,11 @@ const Index = () => {
             submissions.map((s) => (
               <SubmissionCard
                 key={s.id}
+                id={s.id}
                 content={s.content}
                 category={s.category}
                 createdAt={s.created_at}
+                imageUrl={s.image_url}
               />
             ))
           ) : (

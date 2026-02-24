@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { ShieldCheck, Lock, CheckCircle, AlertTriangle } from "lucide-react";
+import { useState, useRef } from "react";
+import { ShieldCheck, Lock, CheckCircle, AlertTriangle, ImagePlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { getDeviceId } from "@/lib/deviceId";
 
 const RATE_LIMIT = 3;
+const MAX_IMAGE_SIZE = 1 * 1024 * 1024; // 1MB
 
 const categories = [
   "Leadership Complaint",
@@ -19,7 +20,31 @@ const SubmissionForm = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [rateLimited, setRateLimited] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_IMAGE_SIZE) {
+      toast({ title: "Image must be under 1 MB", variant: "destructive" });
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Only image files are allowed", variant: "destructive" });
+      return;
+    }
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const removeImage = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,9 +80,28 @@ const SubmissionForm = () => {
       return;
     }
 
+    // Upload image if provided
+    let imageUrl: string | null = null;
+    if (imageFile) {
+      const fileExt = imageFile.name.split(".").pop();
+      const filePath = `${crypto.randomUUID()}.${fileExt}`;
+      const { error: uploadError } = await supabase.storage
+        .from("submission-images")
+        .upload(filePath, imageFile);
+      if (uploadError) {
+        setSubmitting(false);
+        toast({ title: "Image upload failed. Please try again.", variant: "destructive" });
+        return;
+      }
+      const { data: urlData } = supabase.storage
+        .from("submission-images")
+        .getPublicUrl(filePath);
+      imageUrl = urlData.publicUrl;
+    }
+
     const { error } = await supabase
       .from("submissions")
-      .insert({ content: content.trim(), category, device_id: deviceId });
+      .insert({ content: content.trim(), category, device_id: deviceId, image_url: imageUrl });
 
     setSubmitting(false);
     if (error) {
@@ -123,6 +167,43 @@ const SubmissionForm = () => {
           className="w-full rounded-lg bg-secondary border border-border px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none transition-all"
         />
         <p className="text-xs text-muted-foreground text-right">{content.length}/2000</p>
+      </div>
+
+      {/* Image Upload */}
+      <div className="space-y-2">
+        <label className="text-sm font-medium text-foreground/80">Attach Image (optional)</label>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleImageSelect}
+          className="hidden"
+        />
+        {imagePreview ? (
+          <div className="relative inline-block">
+            <img
+              src={imagePreview}
+              alt="Preview"
+              className="rounded-lg max-h-40 border border-border/30"
+            />
+            <button
+              type="button"
+              onClick={removeImage}
+              className="absolute -top-2 -right-2 rounded-full bg-destructive text-destructive-foreground p-1"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground transition-all"
+          >
+            <ImagePlus className="w-4 h-4" />
+            Choose image (max 1 MB)
+          </button>
+        )}
       </div>
 
       {/* Rate Limit Warning */}
