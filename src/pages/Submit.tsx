@@ -12,17 +12,17 @@ const Submit = () => {
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to feed
+          ត្រឡប់ទៅទំព័រដើម
         </Link>
 
         {/* Header */}
         <header className="mb-8 animate-fade-in">
           <div className="flex items-center gap-2 mb-3">
             <Shield className="w-6 h-6 text-primary" />
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Anonymous Submission</h1>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">សរសេរតាមអំពើចិត្ត</h1>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Your identity is never recorded. Share what matters to you.
+          <p className="text-sm text-muted-foreground text-red-500">
+            ការប្រើប្រាស់ពាក្យអសុរស​មិនត្រូវបានអនុញ្ញាតឡើយ.
           </p>
         </header>
 

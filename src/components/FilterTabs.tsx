@@ -2,9 +2,10 @@ import { cn } from "@/lib/utils";
 
 const filters = [
   { label: "All", value: "all" },
-  { label: "Leadership Issues", value: "Leadership Complaint" },
-  { label: "Theft Reports", value: "Theft Report" },
-  { label: "General Confessions", value: "General Confession" },
+  { label: "ប្តឹងមេ", value: "ប្តឹងមេ" },
+  { label: "បាត់របស់", value: "បាត់របស់" },
+  { label: "បញ្ហាក្នុងបន្ទប់", value: "បញ្ហាក្នុងបន្ទប់" },
+  { label: "បញ្ហាទូទៅ", value: "បញ្ហាទូទៅ" },
 ];
 
 interface FilterTabsProps {

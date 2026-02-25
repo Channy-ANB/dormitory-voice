@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Send } from "lucide-react";
+import { MessageCircle, Send, Shield } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { getDeviceId } from "@/lib/deviceId";
@@ -8,13 +8,27 @@ import { useToast } from "@/hooks/use-toast";
 
 interface ReplySectionProps {
   submissionId: string;
+  createdAt: string;
 }
 
-const ReplySection = ({ submissionId }: ReplySectionProps) => {
+const ReplySection = ({ submissionId, createdAt }: ReplySectionProps) => {
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Always fetch reply count, only fetch full replies when opened
+  const { data: replyCount = 0 } = useQuery({
+    queryKey: ["replyCount", submissionId],
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("replies")
+        .select("*", { count: "exact", head: true })
+        .eq("submission_id", submissionId);
+      if (error) throw error;
+      return count || 0;
+    },
+  });
 
   const { data: replies, isLoading } = useQuery({
     queryKey: ["replies", submissionId],
@@ -25,7 +39,22 @@ const ReplySection = ({ submissionId }: ReplySectionProps) => {
         .eq("submission_id", submissionId)
         .order("created_at", { ascending: true });
       if (error) throw error;
-      return data;
+      
+      // Fetch user profiles for each reply
+      const repliesWithProfiles = await Promise.all(
+        (data || []).map(async (reply) => {
+          const { data: profile } = await supabase
+            .from("user_profiles")
+            .select("avatar_url, username")
+            .eq("device_id", reply.device_id)
+            .single();
+          return {
+            ...reply,
+            profile: profile || { avatar_url: null, username: null }
+          };
+        })
+      );
+      return repliesWithProfiles;
     },
     enabled: open,
   });
@@ -42,6 +71,7 @@ const ReplySection = ({ submissionId }: ReplySectionProps) => {
     onSuccess: () => {
       setContent("");
       queryClient.invalidateQueries({ queryKey: ["replies", submissionId] });
+      queryClient.invalidateQueries({ queryKey: ["replyCount", submissionId] });
     },
     onError: () => {
       toast({ title: "Failed to post reply", variant: "destructive" });
@@ -56,13 +86,19 @@ const ReplySection = ({ submissionId }: ReplySectionProps) => {
 
   return (
     <div className="mt-3 pt-3 border-t border-border/50">
-      <button
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <MessageCircle className="w-3.5 h-3.5" />
-        {open ? "Hide Replies" : "Replies"}
-      </button>
+      <div className="flex items-center justify-between">
+        <button
+          onClick={() => setOpen(!open)}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <MessageCircle className="w-3.5 h-3.5" />
+          {open ? "Hide Replies" : `Replies (${replyCount})`}
+        </button>
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Shield className="w-3 h-3" />
+          <span>Posted {formatDistanceToNow(new Date(createdAt), { addSuffix: true })}</span>
+        </div>
+      </div>
 
       {open && (
         <div className="mt-3 space-y-3 animate-fade-in">
@@ -70,19 +106,23 @@ const ReplySection = ({ submissionId }: ReplySectionProps) => {
             <div className="h-6 bg-muted rounded w-32 animate-pulse" />
           ) : replies && replies.length > 0 ? (
             <div className="space-y-2">
-              {replies.map((r) => (
+              {replies.map((r: any) => (
                 <div
                   key={r.id}
-                  className="rounded-lg bg-secondary/60 border border-border/30 px-3 py-2"
+                  className="rounded-lg bg-secondary/60 border border-border/30 px-3 py-2 flex items-end gap-2"
                 >
-                  <p className="text-xs text-foreground/80 leading-relaxed">
+                  <p className="text-xs text-foreground/80 leading-relaxed flex-1">
                     {r.content}
                   </p>
-                  <span className="text-[10px] text-muted-foreground mt-1 block">
-                    {formatDistanceToNow(new Date(r.created_at), {
-                      addSuffix: true,
-                    })}
-                  </span>
+                  {r.profile?.avatar_url ? (
+                    <img
+                      src={r.profile.avatar_url}
+                      alt="User avatar"
+                      className="w-5 h-5 rounded-full flex-shrink-0 object-cover"
+                    />
+                  ) : (
+                    <div className="w-5 h-5 rounded-full bg-muted flex-shrink-0" />
+                  )}
                 </div>
               ))}
             </div>

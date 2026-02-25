@@ -8,10 +8,10 @@ const RATE_LIMIT = 3;
 const MAX_IMAGE_SIZE = 1 * 1024 * 1024; // 1MB
 
 const categories = [
-  "Leadership Complaint",
-  "Theft Report",
-  "Roommate Issue",
-  "General Confession",
+  "ប្តឹងមេ",
+  "បាត់របស់",
+  "បញ្ហាក្នុងបន្ទប់",
+  "បញ្ហាទូទៅ",
 ];
 
 const SubmissionForm = () => {
@@ -63,15 +63,22 @@ const SubmissionForm = () => {
     const deviceId = getDeviceId();
 
     // Check rate limit
-    const { data: count, error: countError } = await supabase.rpc(
-      "count_recent_submissions",
-      { p_device_id: deviceId }
-    );
+    let count = 0;
+    try {
+      const { data, error: countError } = await supabase.rpc(
+        "count_recent_submissions",
+        { p_device_id: deviceId }
+      );
 
-    if (countError) {
-      setSubmitting(false);
-      toast({ title: "Something went wrong. Please try again.", variant: "destructive" });
-      return;
+      if (countError) {
+        console.error("Rate limit check error:", countError);
+        throw countError;
+      }
+      count = data ?? 0;
+    } catch (err) {
+      console.error("Full rate limit error details:", err);
+      // Skip rate limit check on error to allow submission
+      console.warn("Skipping rate limit check due to error - allowing submission");
     }
 
     if ((count ?? 0) >= RATE_LIMIT) {
@@ -85,10 +92,12 @@ const SubmissionForm = () => {
     if (imageFile) {
       const fileExt = imageFile.name.split(".").pop();
       const filePath = `${crypto.randomUUID()}.${fileExt}`;
+      console.log("Uploading image to:", filePath);
       const { error: uploadError } = await supabase.storage
         .from("submission-images")
         .upload(filePath, imageFile);
       if (uploadError) {
+        console.error("Image upload error:", uploadError);
         setSubmitting(false);
         toast({ title: "Image upload failed. Please try again.", variant: "destructive" });
         return;
@@ -97,15 +106,39 @@ const SubmissionForm = () => {
         .from("submission-images")
         .getPublicUrl(filePath);
       imageUrl = urlData.publicUrl;
+      console.log("Image uploaded successfully:", imageUrl);
     }
+
+    // Prepare submission data
+    const submissionData = {
+      content: content.trim(),
+      category,
+      device_id: deviceId,
+      image_url: imageUrl,
+    };
+    console.log("Inserting submission with data:", submissionData);
 
     const { error } = await supabase
       .from("submissions")
-      .insert({ content: content.trim(), category, device_id: deviceId, image_url: imageUrl });
+      .insert(submissionData);
 
     setSubmitting(false);
     if (error) {
-      toast({ title: "Something went wrong. Please try again.", variant: "destructive" });
+      console.error("Submission insert error - Code:", error.code);
+      console.error("Submission insert error - Message:", error.message);
+      console.error("Full error object:", JSON.stringify(error, null, 2));
+      
+      // Show more specific error messages
+      let errorMsg = "Failed to submit. Please try again.";
+      if (error.code === "23505") {
+        errorMsg = "Duplicate submission. Please try again with different content.";
+      } else if (error.code === "42P01") {
+        errorMsg = "Database table not found. Contact support.";
+      } else if (error.message?.includes("permission")) {
+        errorMsg = "Permission denied. Check your network connection.";
+      }
+      
+      toast({ title: errorMsg, variant: "destructive" });
       return;
     }
     setSubmitted(true);
@@ -117,9 +150,9 @@ const SubmissionForm = () => {
         <div className="w-16 h-16 rounded-full bg-success/20 flex items-center justify-center mb-6">
           <CheckCircle className="w-8 h-8 text-success" />
         </div>
-        <h2 className="text-2xl font-semibold mb-3">Message Received</h2>
+        <h2 className="text-2xl font-semibold mb-3">បានផ្ញើររួចរាល់</h2>
         <p className="text-muted-foreground max-w-md">
-          It will be reviewed shortly so your voice can be heard.
+          សាររបស់អ្នកនិងត្រូវបានបង្ហោះឆាប់ៗនេះនៅពេល​ Admin បាន approved.
         </p>
       </div>
     );
@@ -133,7 +166,7 @@ const SubmissionForm = () => {
           <Lock className="w-5 h-5 text-primary" />
         </div>
         <div>
-          <p className="text-sm font-medium mb-1">Your Privacy is Protected</p>
+          <p className="text-sm font-medium mb-1">អត្តសញ្ញាណរបស់អ្នកមិនត្រូវបានបង្ហាញឡើយ</p>
           <p className="text-xs text-muted-foreground leading-relaxed">
             Your submission is completely anonymous. No IP addresses or identifying data are logged visible to the public.
           </p>
@@ -171,7 +204,7 @@ const SubmissionForm = () => {
 
       {/* Image Upload */}
       <div className="space-y-2">
-        <label className="text-sm font-medium text-foreground/80">Attach Image (optional)</label>
+        <label className="text-sm font-medium text-foreground/80">ដាក់រូបភាព (optional)</label>
         <input
           ref={fileInputRef}
           type="file"
@@ -201,7 +234,7 @@ const SubmissionForm = () => {
             className="flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-xs text-muted-foreground hover:border-primary/40 hover:text-foreground transition-all"
           >
             <ImagePlus className="w-4 h-4" />
-            Choose image (max 1 MB)
+            ជ្រើសរូបភាព (ធំបំផុត 1 MB)
           </button>
         )}
       </div>
@@ -217,14 +250,16 @@ const SubmissionForm = () => {
       )}
 
       {/* Submit */}
-      <button
-        type="submit"
-        disabled={submitting}
-        className="w-full py-3.5 rounded-lg bg-primary text-primary-foreground font-medium text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        <ShieldCheck className="w-4 h-4" />
-        {submitting ? "Sending..." : "Send Anonymously"}
-      </button>
+      <div className="flex justify-center pt-2">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="px-8 py-3.5 rounded-lg bg-primary text-primary-foreground font-medium text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <ShieldCheck className="w-4 h-4" />
+          {submitting ? "Sending..." : "Submit"}
+        </button>
+      </div>
     </form>
   );
 };

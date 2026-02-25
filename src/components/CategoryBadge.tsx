@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 
 const categoryStyles: Record<string, string> = {
-  "Leadership Complaint": "bg-badge-complaint/20 text-badge-complaint border-badge-complaint/30",
-  "Theft Report": "bg-badge-theft/20 text-badge-theft border-badge-theft/30",
-  "Roommate Issue": "bg-badge-roommate/20 text-badge-roommate border-badge-roommate/30",
-  "General Confession": "bg-badge-confession/20 text-badge-confession border-badge-confession/30",
+  "ប្តឹងមេ": "bg-badge-complaint/20 text-badge-complaint border-badge-complaint/30",
+  "បាត់របស់": "bg-badge-theft/20 text-badge-theft border-badge-theft/30",
+  "បញ្ហាក្នុងបន្ទប់": "bg-badge-roommate/20 text-badge-roommate border-badge-roommate/30",
+  "បញ្ហាទូទៅ": "bg-badge-confession/20 text-badge-confession border-badge-confession/30",
 };
 
 const CategoryBadge = ({ category }: { category: string }) => {
